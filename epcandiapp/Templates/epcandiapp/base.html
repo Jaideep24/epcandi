@@ -20,9 +20,12 @@
             <div id="topbar" class="topbar-div">
                 <div class="topbar-inner">
                     <div class="topbar-meta">
-                        <a href="/" class="logo-link" aria-label="EPC and I home">
-                            <img src="{% static 'epcandiapp/logo.png' %}" alt="EPC and I" class="tb_logo">
-                        </a>
+                        <div style="display: flex; align-items: center; gap: 30px;">
+                            <a href="/" class="logo-link" aria-label="EPC and I home">
+                                <img src="{% static 'epcandiapp/logo.png' %}" alt="EPC and I" class="tb_logo">
+                            </a>
+                            <span style="font-size: 16px; font-weight: bold; color: #c9252b; letter-spacing: 0.5px; text-transform: uppercase;">A Monthly Magazine</span>
+                        </div>
                         <div class="topbar-title">Engineering, Procurement, Construction &amp; Infrastructure</div>
                     </div>
                     {% if banner_advertisement %}
@@ -39,9 +42,9 @@
                 <a href="{% url 'news' %}">NEWS</a><span class="menu-pipe">|</span>
                 <a href="{% url 'equipment' %}">EQUIPMENT NEWS</a><span class="menu-pipe">|</span>
                 <a href="{% url 'focus' %}">FOCUS</a><span class="menu-pipe">|</span>
-                <a href="{% url 'shopping_cart' %}">SHOPPING CART &amp; PEOPLE MOVEMENT</a><span class="menu-pipe">|</span>
                 <a href="{% url 'guest_article' %}">INTERVIEWS &amp; GUEST ARTICLE</a><span class="menu-pipe">|</span>
                 <a href="{% url 'square_foot' %}">SQUARE FOOT</a><span class="menu-pipe">|</span>
+                <a href="{% url 'shopping_cart' %}">SHOPPING CART &amp; PEOPLE MOVEMENT</a><span class="menu-pipe">|</span>
                 <a href="{% url 'events' %}">EVENTS</a><span class="menu-pipe">|</span>
                 <a href="{% url 'subscribe' %}">SUBSCRIBE</a><span class="menu-pipe">|</span>
                 <a href="{% url 'contact' %}">CONTACT US</a>
