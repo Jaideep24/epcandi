@@ -7,34 +7,76 @@
     <h2 class="panel-title">CONTACT US</h2>
     <div class="panel-note">
         <b>Please fill in the form below and we will get back to you ASAP.</b><br>
-        {% if message %}<span class="panel-success">{{ message }}</span>{% endif %}
-        {% if errors %}<span class="panel-error">{{ errors }}</span>{% endif %}
     </div>
     <div class="form-content">
-        <form method="post" action="{% url 'contact' %}">
+        <form method="post" action="{% url 'contact' %}" class="contact-form">
             {% csrf_token %}
             <div class="form-grid">
-                <div class="form-labels">
-                    <p>Nature Of Query:</p><p>Your Name:</p><p>Email:</p><p>Organisation:</p><p>Subject:</p><p>Message:</p>
+                <p>Nature Of Query:</p>
+                <div>
+                    <select name="query_type" class="form-text" required>
+                        <option value="Feedback / Suggestions" {% if selected_query_type == 'Feedback / Suggestions' %}selected{% endif %}>Feedback / Suggestions</option>
+                        <option value="Sales" {% if selected_query_type == 'Sales' %}selected{% endif %}>Sales</option>
+                        <option value="Customer Care" {% if selected_query_type == 'Customer Care' %}selected{% endif %}>Customer Care</option>
+                        <option value="Advertise" {% if selected_query_type == 'Advertise' %}selected{% endif %}>Advertise</option>
+                    </select>
                 </div>
-                <div class="form-fields">
-                    <p>
-                        <select name="query_type" class="form-text" required>
-                            <option value="Feedback / Suggestions" {% if selected_query_type == 'Feedback / Suggestions' %}selected{% endif %}>Feedback / Suggestions</option>
-                            <option value="Sales" {% if selected_query_type == 'Sales' %}selected{% endif %}>Sales</option>
-                            <option value="Customer Care" {% if selected_query_type == 'Customer Care' %}selected{% endif %}>Customer Care</option>
-                            <option value="Advertise" {% if selected_query_type == 'Advertise' %}selected{% endif %}>Advertise</option>
-                        </select>
-                    </p>
-                    <p><input name="name" type="text" maxlength="250" class="form-text" required></p>
-                    <p><input name="email" type="email" maxlength="256" class="form-text" required></p>
-                    <p><input name="organisation" type="text" maxlength="100" class="form-text" required></p>
-                    <p><input name="subject" type="text" maxlength="250" class="form-text" required></p>
-                    <p><textarea name="message" rows="3" cols="20" class="form-text" required></textarea></p>
-                </div>
+
+                <p>Your Name:</p>
+                <div><input name="name" type="text" maxlength="250" class="form-text" required placeholder="Your Name" value="{{ form_data.name|default:'' }}"></div>
+
+                <p>Email:</p>
+                <div><input name="email" type="email" maxlength="256" class="form-text" required placeholder="Email Address" value="{{ form_data.email|default:'' }}"></div>
+
+                <p>Organisation:</p>
+                <div><input name="organisation" type="text" maxlength="100" class="form-text" placeholder="Organisation Name" value="{{ form_data.organisation|default:'' }}"></div>
+
+                <p>Subject:</p>
+                <div><input name="subject" type="text" maxlength="250" class="form-text" placeholder="Subject" value="{{ form_data.subject|default:'' }}"></div>
+
+                <p>Message:</p>
+                <div><textarea name="message" rows="3" cols="20" class="form-text" required placeholder="Type your message here..." style="min-height: 72px;">{{ form_data.message|default:'' }}</textarea></div>
             </div>
             <div class="form-submit"><input type="submit" value="SUBMIT"></div>
         </form>
     </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    {% if message %}
+    Swal.fire({
+        title: 'Success!',
+        text: '{{ message|escapejs }}',
+        icon: 'success',
+        confirmButtonColor: '#c9252b'
+    });
+    {% endif %}
+
+    {% if errors %}
+    Swal.fire({
+        title: 'Error!',
+        text: '{{ errors|escapejs }}',
+        icon: 'error',
+        confirmButtonColor: '#c9252b'
+    });
+    {% endif %}
+
+    const form = document.querySelector('.contact-form');
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            Swal.fire({
+                title: 'Missing Details',
+                text: 'Please fill in all the compulsory fields (marked in red).',
+                icon: 'warning',
+                confirmButtonColor: '#c9252b'
+            });
+        }
+        form.classList.add('was-validated');
+    }, false);
+});
+</script>
 {% endblock %}

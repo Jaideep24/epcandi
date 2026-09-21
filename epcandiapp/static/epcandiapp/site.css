@@ -2172,6 +2172,15 @@ a:hover
 }
 */
 
+/* Form Validation Styles */
+.was-validated :invalid {
+    border-color: #c9252b !important;
+    background-color: #fff8f8 !important;
+}
+.was-validated :invalid:focus {
+    box-shadow: 0 0 0 2px rgba(201, 37, 43, 0.2) !important;
+}
+
 /* Emailer Page Layout Specific Styles */
 .emailer-page-layout .side-banner-img
 {

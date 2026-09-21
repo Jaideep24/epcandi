@@ -9,68 +9,66 @@
     <div class="panel-note subscribe-note" style="background: linear-gradient(to right, rgb(184, 30, 36) 0%, rgb(143, 23, 29) 100%); color: white;">
         <b>Subscribe to EPC&I - Print or Soft Copy version.</b><br>
         Select your preferred plan from the options below before submitting the form.<br>
-        {% if message %}<span class="panel-success">{{ message }}</span>{% endif %}
-        {% if errors %}<span class="panel-error">{{ errors }}</span>{% endif %}
     </div>
     <div class="form-content subscribe-form-shell">
-        <form method="post" action="{% url 'subscribe' %}" class="subscribe-form" novalidate>
+        <form method="post" action="{% url 'subscribe' %}" class="subscribe-form">
             {% csrf_token %}
 
             <div class="subscribe-grid">
                 <div class="subscribe-field">
                     <label for="first_name">First Name:</label>
-                    <input id="first_name" name="first_name" type="text" maxlength="50" class="form-text" required>
+                    <input id="first_name" name="first_name" type="text" maxlength="50" class="form-text" required placeholder="First Name" value="{{ form_data.first_name|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="last_name">Last Name:</label>
-                    <input id="last_name" name="last_name" type="text" maxlength="100" class="form-text" required>
+                    <input id="last_name" name="last_name" type="text" maxlength="100" class="form-text" required placeholder="Last Name" value="{{ form_data.last_name|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="designation">Designation:</label>
-                    <input id="designation" name="designation" type="text" maxlength="50" class="form-text" required>
+                    <input id="designation" name="designation" type="text" maxlength="50" class="form-text" placeholder="Designation" value="{{ form_data.designation|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="organisation">Organisation:</label>
-                    <input id="organisation" name="organisation" type="text" maxlength="100" class="form-text" required>
+                    <input id="organisation" name="organisation" type="text" maxlength="100" class="form-text" placeholder="Organisation Name" value="{{ form_data.organisation|default:'' }}">
                 </div>
                 <div class="subscribe-field subscribe-field-wide">
                     <label for="address">Address:</label>
-                    <textarea id="address" name="address" rows="3" cols="20" class="form-text" required></textarea>
+                    <textarea id="address" name="address" rows="3" cols="20" class="form-text" required placeholder="Enter full address...">{{ form_data.address|default:'' }}</textarea>
                 </div>
                 <div class="subscribe-field">
                     <label for="city">City:</label>
-                    <input id="city" name="city" type="text" maxlength="50" class="form-text" required>
+                    <input id="city" name="city" type="text" maxlength="50" class="form-text" required placeholder="City" value="{{ form_data.city|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="state">State:</label>
-                    <input id="state" name="state" type="text" maxlength="50" class="form-text" required>
+                    <input id="state" name="state" type="text" maxlength="50" class="form-text" required placeholder="State" value="{{ form_data.state|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="pincode">Pincode:</label>
-                    <input id="pincode" name="pincode" type="text" maxlength="10" class="form-text" required>
+                    <input id="pincode" name="pincode" type="text" maxlength="10" class="form-text" required placeholder="Pincode" value="{{ form_data.pincode|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="telephone">Telephone No.:</label>
-                    <input id="telephone" name="telephone" type="text" maxlength="50" class="form-text" required>
+                    <input id="telephone" name="telephone" type="text" maxlength="50" class="form-text" placeholder="Landline Number" value="{{ form_data.telephone|default:'' }}">
                 </div>
                 <div class="subscribe-field">
                     <label for="mobile">Mobile:</label>
-                    <input id="mobile" name="mobile" type="text" maxlength="50" class="form-text" required>
+                    <input id="mobile" name="mobile" type="text" maxlength="50" class="form-text" required placeholder="Mobile Number" value="{{ form_data.mobile|default:'' }}">
                 </div>
                 <div class="subscribe-field">
-                    <label for="email">Email:</label>
-                    <input id="email" name="email" type="email" maxlength="256" class="form-text" required>
+                    <label for="email">Email Address:</label>
+                    <input id="email" name="email" type="email" maxlength="256" class="form-text" required placeholder="Email Address" value="{{ form_data.email|default:'' }}">
                 </div>
                 <div class="subscribe-field subscribe-field-wide">
                     <label for="subscription_type">Select your subscription plan:</label>
                     <select id="subscription_type" name="subscription_type" class="form-text">
-                        <option value="0" selected>No Thanks</option>
-                        <option value="print_1y">Print - 1 Year (12 Issues) - Rs. 1,920</option>
-                        <option value="print_2y">Print - 2 Years (24 Issues) - Rs. 3,400</option>
-                        <option value="print_3y">Print - 3 Years (36 Issues) - Rs. 5,000</option>
-                        <option value="soft_1y">Soft Copy - 1 Year (12 Issues) - Rs. 500</option>
-                        <option value="soft_2y">Soft Copy - 2 Years (24 Issues) - Rs. 1,000</option>
-                        <option value="soft_3y">Soft Copy - 3 Years (36 Issues) - Rs. 1,500</option>
+                        <option value="0" {% if not form_data.subscription_type or form_data.subscription_type == '0' %}selected{% endif %}>No Thanks</option>
+                        <option value="print_1y" {% if form_data.subscription_type == 'print_1y' %}selected{% endif %}>Print - 1 Year (12 Issues) - Rs. 1,920</option>
+                        <option value="print_2y" {% if form_data.subscription_type == 'print_2y' %}selected{% endif %}>Print - 2 Years (24 Issues) - Rs. 3,400</option>
+                        <option value="print_3y" {% if form_data.subscription_type == 'print_3y' %}selected{% endif %}>Print - 3 Years (36 Issues) - Rs. 5,000</option>
+                        <option value="soft_1y" {% if form_data.subscription_type == 'soft_1y' %}selected{% endif %}>Soft Copy - 1 Year (12 Issues) - Rs. 500</option>
+                        <option value="soft_2y" {% if form_data.subscription_type == 'soft_2y' %}selected{% endif %}>Soft Copy - 2 Years (24 Issues) - Rs. 1,000</option>
+                        <option value="soft_3y" {% if form_data.subscription_type == 'soft_3y' %}selected{% endif %}>Soft Copy - 3 Years (36 Issues) - Rs. 1,500</option>
                     </select>
                 </div>
             </div>
@@ -111,4 +109,42 @@
         </form>
     </div>
 </div>
+
+<script>
+document.addEventListener("DOMContentLoaded", function() {
+    {% if message %}
+    Swal.fire({
+        title: 'Success!',
+        text: '{{ message|escapejs }}',
+        icon: 'success',
+        confirmButtonColor: '#c9252b'
+    });
+    {% endif %}
+
+    {% if errors %}
+    Swal.fire({
+        title: 'Error!',
+        text: '{{ errors|escapejs }}',
+        icon: 'error',
+        confirmButtonColor: '#c9252b'
+    });
+    {% endif %}
+
+    const form = document.querySelector('.subscribe-form');
+    form.addEventListener('submit', function(event) {
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            event.stopPropagation();
+            
+            Swal.fire({
+                title: 'Missing Details',
+                text: 'Please fill in all the compulsory fields (marked in red).',
+                icon: 'warning',
+                confirmButtonColor: '#c9252b'
+            });
+        }
+        form.classList.add('was-validated');
+    }, false);
+});
+</script>
 {% endblock %}

@@ -334,8 +334,11 @@ def subscribe_page(request):
         subscription_type = request.POST.get("subscription_type", "0").strip()
         
         # Basic validation
-        if not all([first_name, last_name, email]):
-            context = {"errors": "Please fill in all required fields."}
+        if not all([first_name, last_name, email, mobile, address, city, state, pincode]):
+            context = {
+                "errors": "Please fill in all required fields.",
+                "form_data": request.POST
+            }
         else:
             try:
                 # Save to database
@@ -358,10 +361,60 @@ def subscribe_page(request):
                 admin_email = getattr(settings, 'ADMIN_EMAIL', None)
                 if admin_email:
                     email_subject = f"New Subscription Request from {first_name} {last_name}"
-                    email_message = f"A new subscription form was submitted:\n\nName: {first_name} {last_name}\nEmail: {email}\nMobile: {mobile}\nOrganisation: {organisation}\nDesignation: {designation}\nCity: {city}\nSubscription Type: {subscription_type}\n"
+                    
+                    subs_map = {
+                        "print_1y": "Print Edition - 1 Year",
+                        "print_2y": "Print Edition - 2 Years",
+                        "soft_1y": "Digital Edition - 1 Year",
+                        "soft_2y": "Digital Edition - 2 Years"
+                    }
+                    sub_label = subs_map.get(subscription_type, subscription_type)
+
+                    fields = [
+                        ("Name", f"{first_name} {last_name}".strip()),
+                        ("Email", email),
+                        ("Mobile", mobile),
+                        ("Telephone", telephone),
+                        ("Organisation", organisation),
+                        ("Designation", designation),
+                        ("Address", address),
+                        ("City", city),
+                        ("State", state),
+                        ("Pincode", pincode),
+                        ("Subscription Plan", sub_label),
+                    ]
+
+                    table_rows = ""
+                    email_message_plain = "A new subscription form was submitted:\n\n"
+                    
+                    for label, val in fields:
+                        if val:
+                            email_message_plain += f"{label}: {val}\n"
+                            if label == "Subscription Plan":
+                                table_rows += f'                                    <tr><td style="padding: 10px; border-bottom: 1px solid #eee; width: 40%; font-weight: bold; color: #555;">{label}</td><td style="padding: 10px; border-bottom: 1px solid #eee;"><strong style="color: #c9252b;">{val}</strong></td></tr>\n'
+                            else:
+                                table_rows += f'                                    <tr><td style="padding: 10px; border-bottom: 1px solid #eee; width: 40%; font-weight: bold; color: #555;">{label}</td><td style="padding: 10px; border-bottom: 1px solid #eee;">{val}</td></tr>\n'
+
+                    email_message_html = f"""
+                    <html>
+                    <body style="font-family: Arial, sans-serif; color: #333; line-height: 1.6;">
+                        <div style="max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                            <div style="background-color: #c9252b; color: white; padding: 20px; font-size: 20px; font-weight: bold; text-align: center;">
+                                New Subscription Request
+                            </div>
+                            <div style="padding: 20px; background-color: #fafafa;">
+                                <table style="width: 100%; border-collapse: collapse;">
+{table_rows}                                </table>
+                            </div>
+                        </div>
+                    </body>
+                    </html>
+                    """
+
                     send_mail(
                         subject=email_subject,
-                        message=email_message,
+                        message=email_message_plain,
+                        html_message=email_message_html,
                         from_email=settings.DEFAULT_FROM_EMAIL,
                         recipient_list=[admin_email],
                         fail_silently=True,
@@ -390,8 +443,12 @@ def contact_page(request):
         message_text = request.POST.get("message", "").strip()
         
         # Basic validation
-        if not all([name, email, subject, message_text]):
-            context = {"errors": "Please fill in all required fields."}
+        if not all([name, email, message_text]):
+            context = {
+                "errors": "Please fill in all required fields.",
+                "form_data": request.POST,
+                "selected_query_type": query_type
+            }
         else:
             try:
                 # Save to database
@@ -407,10 +464,52 @@ def contact_page(request):
                 admin_email = getattr(settings, 'ADMIN_EMAIL', None)
                 if admin_email:
                     email_subject = f"New Contact Request: {subject}"
-                    email_message = f"A new contact form was submitted:\n\nQuery Type: {query_type}\nName: {name}\nEmail: {email}\nOrganisation: {organisation}\nSubject: {subject}\nMessage:\n{message_text}\n"
+                    
+                    fields = [
+                        ("Query Type", query_type),
+                        ("Name", name),
+                        ("Email", email),
+                        ("Organisation", organisation),
+                        ("Subject", subject),
+                    ]
+
+                    table_rows = ""
+                    email_message_plain = "A new contact form was submitted:\n\n"
+                    
+                    for label, val in fields:
+                        if val:
+                            email_message_plain += f"{label}: {val}\n"
+                            if label == "Query Type":
+                                table_rows += f'                                    <tr><td style="padding: 10px; border-bottom: 1px solid #eee; width: 40%; font-weight: bold; color: #555;">{label}</td><td style="padding: 10px; border-bottom: 1px solid #eee;"><strong style="color: #c9252b;">{val}</strong></td></tr>\n'
+                            else:
+                                table_rows += f'                                    <tr><td style="padding: 10px; border-bottom: 1px solid #eee; width: 40%; font-weight: bold; color: #555;">{label}</td><td style="padding: 10px; border-bottom: 1px solid #eee;">{val}</td></tr>\n'
+
+                    email_message_plain += f"\nMessage:\n{message_text}\n"
+
+                    email_message_html = f"""
+                    <html>
+                    <body style="font-family: Arial, sans-serif; color: #333; line-height: 1.6;">
+                        <div style="max-width: 600px; margin: 0 auto; border: 1px solid #ddd; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 6px rgba(0,0,0,0.1);">
+                            <div style="background-color: #c9252b; color: white; padding: 20px; font-size: 20px; font-weight: bold; text-align: center;">
+                                New Contact Request
+                            </div>
+                            <div style="padding: 20px; background-color: #fafafa;">
+                                <table style="width: 100%; border-collapse: collapse;">
+{table_rows}                                </table>
+                                <div style="margin-top: 15px; padding: 15px; background: white; border: 1px solid #eee; border-radius: 5px;">
+                                    <strong style="color: #555; display: block; margin-bottom: 8px;">Message:</strong>
+                                    <div style="white-space: pre-wrap;">{message_text}</div>
+                                </div>
+                            </div>
+                        </div>
+                    </body>
+                    </html>
+                    """
+
                     send_mail(
                         subject=email_subject,
-                        message=email_message,
+                        message=email_message_plain,
+                        html_message=email_message_html,
                         from_email=settings.DEFAULT_FROM_EMAIL,
                         recipient_list=[admin_email],
                         fail_silently=True,
