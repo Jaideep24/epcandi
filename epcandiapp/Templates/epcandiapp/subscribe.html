@@ -15,6 +15,12 @@
             {% csrf_token %}
 
             <div class="subscribe-grid">
+                <!-- Honeypot Field -->
+                <div style="position: absolute; left: -9999px;" aria-hidden="true">
+                    <label for="website_url">Leave this empty:</label>
+                    <input type="text" name="website_url" id="website_url" tabindex="-1" autocomplete="new-password">
+                </div>
+                
                 <div class="subscribe-field">
                     <label for="first_name">First Name:</label>
                     <input id="first_name" name="first_name" type="text" maxlength="50" class="form-text" required placeholder="First Name" value="{{ form_data.first_name|default:'' }}">
@@ -145,6 +151,14 @@ document.addEventListener("DOMContentLoaded", function() {
         }
         form.classList.add('was-validated');
     }, false);
+
+    // Prevent accidental submission when hitting Enter in input fields (often caused during autofill)
+    form.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter' && event.target.tagName === 'INPUT' && event.target.type !== 'submit') {
+            event.preventDefault();
+            return false;
+        }
+    });
 });
 </script>
 {% endblock %}

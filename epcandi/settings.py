@@ -26,10 +26,23 @@ load_dotenv(dotenv_path=env_path)
 # See https://docs.djangoproject.com/en/2.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = '-8g%agqonts2jmnxg63k_*wki7k8b)m(8wr=q%539qk^-+cx_n'
+# Must be set in .env — no fallback to prevent accidental exposure
+SECRET_KEY = os.environ['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'True') == 'True'
+DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+
+if not DEBUG:
+    # Security Headers for Production
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_TYPE_NOSNIFF = True
+    X_FRAME_OPTIONS = 'DENY'
+    SECURE_HSTS_SECONDS = 31536000  # 1 year
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 ALLOWED_HOSTS = [
     'epcandi.pythonanywhere.com',
@@ -39,11 +52,15 @@ ALLOWED_HOSTS = [
     '::1',
     'epcandi.net',
     'www.epcandi.net',
+    'epcandi.com',
+    'www.epcandi.com',
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     'https://epcandi.net',
     'https://www.epcandi.net',
+    'https://epcandi.com',
+    'https://www.epcandi.com',
 ]
 
 # Application definition
@@ -67,6 +84,7 @@ MIDDLEWARE = [
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'epcandiapp.middleware.AdminLoginRateLimitMiddleware',
+    'epcandiapp.middleware.FormRateLimitMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
@@ -130,9 +148,9 @@ AUTH_PASSWORD_VALIDATORS = [
 ]
 
 CLOUDINARY_STORAGE = {
-    'CLOUD_NAME': 'dulqi7zzt',
-    'API_KEY': '664691813116289',
-    'API_SECRET': 'qqKJJ8UgLCstQ2LQzYC-O7uVZx4',
+    'CLOUD_NAME': os.environ.get('CLOUDINARY_CLOUD_NAME', ''),
+    'API_KEY': os.environ.get('CLOUDINARY_API_KEY', ''),
+    'API_SECRET': os.environ.get('CLOUDINARY_API_SECRET', ''),
 }
 
 STORAGES = {
@@ -180,3 +198,64 @@ EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 
 DEFAULT_FROM_EMAIL = EMAIL_HOST_USER
 ADMIN_EMAIL = os.environ.get('RECIPIENT_EMAIL', '')
+
+# -------------------------------------------------------
+# Developer Error Reporting
+# -------------------------------------------------------
+# Parse comma-separated emails from .env: DEVELOPER_EMAILS=a@b.com,c@d.com
+_raw_dev_emails = os.environ.get('DEVELOPER_EMAILS', '')
+DEVELOPER_EMAILS = [e.strip() for e in _raw_dev_emails.split(',') if e.strip()]
+
+# Django's ADMINS receives the full error report automatically on every 500 error.
+# Format: list of (name, email) tuples.
+ADMINS = [(f'Dev {i+1}', email) for i, email in enumerate(DEVELOPER_EMAILS)]
+
+# From-address for server error emails
+SERVER_EMAIL = EMAIL_HOST_USER or 'errors@epcandi.net'
+
+# -------------------------------------------------------
+# Logging: Send full HTML Django debug page to ADMINS on every error
+# -------------------------------------------------------
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'filters': {
+        'require_debug_false': {
+            '()': 'django.utils.log.RequireDebugFalse',
+        },
+        'require_debug_true': {
+            '()': 'django.utils.log.RequireDebugTrue',
+        },
+    },
+    'handlers': {
+        'mail_admins': {
+            # Sends the full HTML yellow-page error report to everyone in ADMINS
+            'level': 'ERROR',
+            'class': 'django.utils.log.AdminEmailHandler',
+            'include_html': True,   # <-- Full HTML debug page in the email
+        },
+        'console': {
+            'level': 'DEBUG',
+            'filters': ['require_debug_true'],
+            'class': 'logging.StreamHandler',
+        },
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'INFO',
+        },
+        'django.request': {
+            # This fires on every HTTP 500 and sends the full error email
+            'handlers': ['mail_admins'],
+            'level': 'ERROR',
+            'propagate': True,
+        },
+        'django.security': {
+            # Also email on security events (CSRF failures, suspicious activity, etc.)
+            'handlers': ['mail_admins'],
+            'level': 'ERROR',
+            'propagate': True,
+        },
+    },
+}

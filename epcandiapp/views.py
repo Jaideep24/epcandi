@@ -16,8 +16,37 @@ from datetime import timedelta
 from urllib.parse import urlparse
 import hashlib
 import json
+import traceback
 from .models import *
 # Create your views here.
+
+
+def _notify_developers_of_error(request, exc):
+    """Send the full traceback and request details to developer emails (used for caught form errors)."""
+    try:
+        dev_emails = getattr(settings, 'DEVELOPER_EMAILS', [])
+        if not dev_emails:
+            return
+        tb = traceback.format_exc()
+        subject = f"[EPC&I FORM ERROR] {type(exc).__name__}: {str(exc)[:100]}"
+        body = (
+            f"A caught error occurred in a form submission on EPC&I.\n\n"
+            f"URL: {request.method} {request.build_absolute_uri()}\n"
+            f"User IP: {request.META.get('REMOTE_ADDR', 'unknown')}\n"
+            f"User Agent: {request.META.get('HTTP_USER_AGENT', 'unknown')}\n\n"
+            f"Exception:\n{type(exc).__name__}: {str(exc)}\n\n"
+            f"Full Traceback:\n{tb}"
+        )
+        from django.core.mail import send_mail
+        send_mail(
+            subject=subject,
+            message=body,
+            from_email=settings.DEFAULT_FROM_EMAIL,
+            recipient_list=dev_emails,
+            fail_silently=True,
+        )
+    except Exception:
+        pass  # Never let error-reporting itself crash the app
 
 
 PAGE_SIZE_OPTIONS = [2, 10, 20, 50]
@@ -332,7 +361,14 @@ def subscribe_page(request):
         email = request.POST.get("email", "").strip()
         password = ""
         subscription_type = request.POST.get("subscription_type", "0").strip()
+        honeypot = request.POST.get("website_url", "").strip()
         
+        # Bot check: silently discard if honeypot is filled
+        if honeypot:
+            context = {"message": "Thank you! Your registration has been submitted. We will get back to you soon."}
+            context.update(_base_context())
+            return render(request, "epcandiapp/subscribe.html", context)
+            
         # Basic validation
         if not all([first_name, last_name, email, mobile, address, city, state, pincode]):
             context = {
@@ -422,7 +458,8 @@ def subscribe_page(request):
                     
                 context = {"message": "Thank you! Your registration has been submitted. We will get back to you soon."}
             except Exception as e:
-                context = {"errors": f"An error occurred: {str(e)}"}
+                _notify_developers_of_error(request, e)
+                context = {"errors": "Something went wrong on our end. Our team has been notified and is looking into it. Please try again later."}
         context.update(_base_context())
         return render(request, "epcandiapp/subscribe.html", context)
     else:
@@ -441,7 +478,14 @@ def contact_page(request):
         organisation = request.POST.get("organisation", "").strip()
         subject = request.POST.get("subject", "").strip()
         message_text = request.POST.get("message", "").strip()
+        honeypot = request.POST.get("website_url", "").strip()
         
+        # Bot check: silently discard if honeypot is filled
+        if honeypot:
+            context = {"message": "Thank you! Your message has been received. We will get back to you soon."}
+            context.update(_base_context())
+            return render(request, "epcandiapp/contact.html", context)
+            
         # Basic validation
         if not all([name, email, message_text]):
             context = {
@@ -517,7 +561,8 @@ def contact_page(request):
                     
                 context = {"message": "Thank you! Your message has been received. We will get back to you soon."}
             except Exception as e:
-                context = {"errors": f"An error occurred: {str(e)}"}
+                _notify_developers_of_error(request, e)
+                context = {"errors": "Something went wrong on our end. Our team has been notified and is looking into it. Please try again later."}
         context.update(_base_context())
         return render(request, "epcandiapp/contact.html", context)
     else:
