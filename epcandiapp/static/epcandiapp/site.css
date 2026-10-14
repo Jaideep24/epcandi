@@ -2181,6 +2181,19 @@ a:hover
     box-shadow: 0 0 0 2px rgba(201, 37, 43, 0.2) !important;
 }
 
+/* Security honeypot trap styles */
+.hp-field {
+    position: absolute !important;
+    left: -9999px !important;
+    top: -9999px !important;
+    width: 1px !important;
+    height: 1px !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+    overflow: hidden !important;
+    display: none !important;
+}
+
 /* Emailer Page Layout Specific Styles */
 .emailer-page-layout .side-banner-img
 {

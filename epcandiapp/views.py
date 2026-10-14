@@ -16,6 +16,7 @@ from datetime import timedelta
 from urllib.parse import urlparse
 import hashlib
 import json
+import math
 import traceback
 from .models import *
 # Create your views here.
@@ -361,9 +362,14 @@ def subscribe_page(request):
         email = request.POST.get("email", "").strip()
         password = ""
         subscription_type = request.POST.get("subscription_type", "0").strip()
-        honeypot = request.POST.get("website_url", "").strip()
+        # Honeypot spam trap: if any bot fills this hidden field, silently discard without saving or sending mail
+        honeypot = (
+            request.POST.get("company_fax", "")
+            or request.POST.get("fax_number", "")
+            or request.POST.get("website_url", "")
+        ).strip()
         
-        # Bot check: silently discard if honeypot is filled
+        # Bot check: silently discard if honeypot is filled (no DB insert, no email notification)
         if honeypot:
             context = {"message": "Thank you! Your registration has been submitted. We will get back to you soon."}
             context.update(_base_context())
@@ -478,9 +484,14 @@ def contact_page(request):
         organisation = request.POST.get("organisation", "").strip()
         subject = request.POST.get("subject", "").strip()
         message_text = request.POST.get("message", "").strip()
-        honeypot = request.POST.get("website_url", "").strip()
+        # Honeypot spam trap: if any bot fills this hidden field, silently discard without saving or sending mail
+        honeypot = (
+            request.POST.get("company_fax", "")
+            or request.POST.get("fax_number", "")
+            or request.POST.get("website_url", "")
+        ).strip()
         
-        # Bot check: silently discard if honeypot is filled
+        # Bot check: silently discard if honeypot is filled (no DB insert, no email notification)
         if honeypot:
             context = {"message": "Thank you! Your message has been received. We will get back to you soon."}
             context.update(_base_context())
@@ -596,10 +607,36 @@ def _safe_int(value, default=None):
         return default
 
 
+def _safe_positive_int(value, default=None, max_val=2147483647):
+    try:
+        if value is None:
+            return default
+        val = int(round(float(value)))
+        if 0 <= val <= max_val:
+            return val
+        return default
+    except (TypeError, ValueError, OverflowError):
+        return default
+
+
 def _safe_float(value, default=None):
     try:
         return float(value)
     except (TypeError, ValueError):
+        return default
+
+
+def _safe_positive_float(value, default=None, max_val=1000.0):
+    try:
+        if value is None:
+            return default
+        val = float(value)
+        if math.isnan(val) or math.isinf(val):
+            return default
+        if 0.0 <= val <= max_val:
+            return round(val, 4)
+        return default
+    except (TypeError, ValueError, OverflowError):
         return default
 
 
@@ -1037,18 +1074,23 @@ def track_event_api(request):
     anonymized_ip = _anonymize_ip(ip_source)
     derived = _derive_client_context(request)
 
-    analytics_user, _ = AnalyticsUser.objects.get_or_create(
-        user_id=user_id,
-        defaults={
-            "anonymized_ip": anonymized_ip,
-            "country": ((payload.get("country") or derived["country"]) or "")[:100],
-            "city": ((payload.get("city") or derived["city"]) or "")[:100],
-            "device_type": ((payload.get("device_type") or derived["device_type"]) or "")[:20],
-            "browser": ((payload.get("browser") or derived["browser"]) or "")[:100],
-            "operating_system": ((payload.get("operating_system") or derived["operating_system"]) or "")[:100],
-            "language": ((payload.get("language") or derived["language"]) or "")[:32],
-        },
-    )
+    try:
+        analytics_user, _ = AnalyticsUser.objects.get_or_create(
+            user_id=user_id,
+            defaults={
+                "anonymized_ip": anonymized_ip,
+                "country": ((payload.get("country") or derived["country"]) or "")[:100],
+                "city": ((payload.get("city") or derived["city"]) or "")[:100],
+                "device_type": ((payload.get("device_type") or derived["device_type"]) or "")[:20],
+                "browser": ((payload.get("browser") or derived["browser"]) or "")[:100],
+                "operating_system": ((payload.get("operating_system") or derived["operating_system"]) or "")[:100],
+                "language": ((payload.get("language") or derived["language"]) or "")[:32],
+            },
+        )
+    except Exception:
+        analytics_user = AnalyticsUser.objects.filter(user_id=user_id).first()
+        if not analytics_user:
+            return JsonResponse({"ok": False, "error": "User resolution failed."}, status=400)
 
     analytics_user.anonymized_ip = anonymized_ip
     analytics_user.country = (payload.get("country") or derived["country"] or analytics_user.country or "")[:100]
@@ -1071,10 +1113,16 @@ def track_event_api(request):
         "utm_medium": (payload.get("utm_medium") or "")[:120],
         "utm_campaign": (payload.get("utm_campaign") or "")[:120],
     }
-    analytics_session, created = AnalyticsSession.objects.get_or_create(
-        session_id=session_id,
-        defaults={"user": analytics_user, **session_defaults},
-    )
+    try:
+        analytics_session, created = AnalyticsSession.objects.get_or_create(
+            session_id=session_id,
+            defaults={"user": analytics_user, **session_defaults},
+        )
+    except Exception:
+        analytics_session = AnalyticsSession.objects.filter(session_id=session_id).first()
+        created = False
+        if not analytics_session:
+            return JsonResponse({"ok": False, "error": "Session resolution failed."}, status=400)
 
     if not created:
         changed = False
@@ -1114,21 +1162,24 @@ def track_event_api(request):
     if len(metadata_json) > 5000:
         metadata_json = metadata_json[:5000]
 
-    AnalyticsEvent.objects.create(
-        event_type=event_type,
-        user=analytics_user,
-        session=analytics_session,
-        page_url=page_url,
-        referrer=referrer,
-        event_name=(payload.get("event_name") or "")[:120],
-        metadata_json=metadata_json,
-        duration_ms=_safe_int(payload.get("duration_ms")),
-        scroll_depth=_safe_int(payload.get("scroll_depth")),
-        ttfb_ms=_safe_int(payload.get("ttfb_ms")),
-        lcp_ms=_safe_int(payload.get("lcp_ms")),
-        fid_ms=_safe_int(payload.get("fid_ms")),
-        cls=_safe_float(payload.get("cls")),
-    )
+    try:
+        AnalyticsEvent.objects.create(
+            event_type=event_type,
+            user=analytics_user,
+            session=analytics_session,
+            page_url=page_url,
+            referrer=referrer,
+            event_name=(payload.get("event_name") or "")[:120],
+            metadata_json=metadata_json,
+            duration_ms=_safe_positive_int(payload.get("duration_ms")),
+            scroll_depth=_safe_positive_int(payload.get("scroll_depth"), max_val=100),
+            ttfb_ms=_safe_positive_int(payload.get("ttfb_ms")),
+            lcp_ms=_safe_positive_int(payload.get("lcp_ms")),
+            fid_ms=_safe_positive_int(payload.get("fid_ms")),
+            cls=_safe_positive_float(payload.get("cls")),
+        )
+    except Exception:
+        return JsonResponse({"ok": False, "error": "Unable to save analytics event."}, status=400)
 
     return JsonResponse({"ok": True})
 

@@ -12,10 +12,10 @@
         <form method="post" action="{% url 'contact' %}" class="contact-form">
             {% csrf_token %}
             <div class="form-grid">
-                <!-- Honeypot Field -->
-                <div style="position: absolute; left: -9999px;" aria-hidden="true">
-                    <label for="website_url">Leave this empty:</label>
-                    <input type="text" name="website_url" id="website_url" tabindex="-1" autocomplete="new-password">
+                <!-- Security Honeypot: catches automated spam bots, completely ignored by browsers and humans -->
+                <div class="hp-field" style="position: absolute; left: -9999px; top: -9999px; width: 1px; height: 1px; opacity: 0; pointer-events: none; overflow: hidden;" tabindex="-1">
+                    <label for="company_fax">Company Fax</label>
+                    <input type="text" name="company_fax" id="company_fax" tabindex="-1" autocomplete="off" value="">
                 </div>
 
                 <p>Nature Of Query:</p>

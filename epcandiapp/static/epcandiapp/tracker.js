@@ -208,9 +208,11 @@
                     return;
                 }
                 var fid = Math.round(first.processingStart - first.startTime);
-                sendEvent("performance", { fid_ms: fid });
-                sent = true;
-                observer.disconnect();
+                if (fid >= 0) {
+                    sendEvent("performance", { fid_ms: fid });
+                    sent = true;
+                    observer.disconnect();
+                }
             });
             observer.observe({ type: "first-input", buffered: true });
         } catch (e) {
@@ -238,8 +240,12 @@
             var nav = navEntries && navEntries.length ? navEntries[0] : null;
             var payload = {};
             if (nav) {
-                payload.ttfb_ms = Math.round(nav.responseStart);
-                payload.duration_ms = Math.round(nav.duration);
+                if (typeof nav.responseStart === "number" && nav.responseStart >= 0) {
+                    payload.ttfb_ms = Math.round(nav.responseStart);
+                }
+                if (typeof nav.duration === "number" && nav.duration >= 0) {
+                    payload.duration_ms = Math.round(nav.duration);
+                }
             }
 
             if (window.PerformanceObserver) {
@@ -247,7 +253,7 @@
                     var lcpObserver = new PerformanceObserver(function (entryList) {
                         var entries = entryList.getEntries();
                         var last = entries[entries.length - 1];
-                        if (last) {
+                        if (last && typeof last.startTime === "number" && last.startTime >= 0) {
                             payload.lcp_ms = Math.round(last.startTime);
                         }
                     });
@@ -257,7 +263,9 @@
                 }
             }
 
-            sendEvent("performance", payload);
+            if (Object.keys(payload).length > 0) {
+                sendEvent("performance", payload);
+            }
         });
     }
 
@@ -301,6 +309,8 @@
 
     window.addEventListener("beforeunload", function () {
         var duration = Date.now() - pageStart;
-        sendEvent("session_end", { duration_ms: duration }, true);
+        if (duration >= 0) {
+            sendEvent("session_end", { duration_ms: duration }, true);
+        }
     });
 })();

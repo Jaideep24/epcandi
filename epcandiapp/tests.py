@@ -4,7 +4,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import TestCase
 
-from epcandiapp.models import AnalyticsEvent
+from epcandiapp.models import AnalyticsEvent, ContactForm, SubscribeForm
 
 
 class AdminLoginRateLimitTests(TestCase):
@@ -16,12 +16,13 @@ class AdminLoginRateLimitTests(TestCase):
 			password="StrongPass123!",
 		)
 
-	def test_admin_login_locked_after_five_failed_attempts(self):
-		for _ in range(5):
+	def test_admin_login_locked_after_failed_attempts(self):
+		for _ in range(3):
 			response = self.client.post(
 				"/admin/login/",
 				{"username": "admin", "password": "wrong-password"},
 				REMOTE_ADDR="127.0.0.1",
+				secure=True,
 			)
 			self.assertIn(response.status_code, [200, 302])
 
@@ -29,6 +30,7 @@ class AdminLoginRateLimitTests(TestCase):
 			"/admin/login/",
 			{"username": "admin", "password": "StrongPass123!"},
 			REMOTE_ADDR="127.0.0.1",
+			secure=True,
 		)
 		self.assertEqual(blocked.status_code, 429)
 		self.assertIn("Too many failed admin login attempts", blocked.content.decode("utf-8"))
@@ -44,6 +46,7 @@ class AnalyticsSecurityTests(TestCase):
 			data=json.dumps(payload),
 			content_type="application/json",
 			REMOTE_ADDR="127.0.0.1",
+			secure=True,
 		)
 
 	def test_track_event_accepts_sql_injection_style_strings_safely(self):
@@ -91,3 +94,86 @@ class AnalyticsSecurityTests(TestCase):
 		}
 		response = self._post_event(payload)
 		self.assertEqual(response.status_code, 400)
+
+	def test_track_event_handles_negative_performance_metrics_gracefully(self):
+		payload = {
+			"user_id": "u_test_neg",
+			"session_id": "s_test_neg",
+			"event_type": "performance",
+			"ttfb_ms": -1306,
+			"duration_ms": 0,
+		}
+		response = self._post_event(payload)
+		self.assertEqual(response.status_code, 200)
+		event = AnalyticsEvent.objects.latest("id")
+		self.assertIsNone(event.ttfb_ms)
+		self.assertEqual(event.duration_ms, 0)
+
+
+class FormHoneypotTests(TestCase):
+	def setUp(self):
+		cache.clear()
+
+	def test_contact_form_honeypot_discards_bot_and_shows_success(self):
+		payload = {
+			"query_type": "Sales",
+			"name": "Spam Bot",
+			"email": "spambot@example.com",
+			"organisation": "Spam Corp",
+			"subject": "Buy cheap watches",
+			"message": "Click this link now!",
+			"company_fax": "123-456-7890",
+		}
+		response = self.client.post("/contact/", data=payload, secure=True)
+		self.assertEqual(response.status_code, 200)
+		self.assertIn("Thank you! Your message has been received.", response.content.decode("utf-8"))
+		self.assertEqual(ContactForm.objects.filter(email="spambot@example.com").count(), 0)
+
+	def test_contact_form_legacy_honeypot_also_discards_bot(self):
+		payload = {
+			"query_type": "Sales",
+			"name": "Spam Bot 2",
+			"email": "spambot2@example.com",
+			"organisation": "Spam Corp",
+			"subject": "Buy cheap watches",
+			"message": "Click this link now!",
+			"website_url": "http://spam-link.com",
+		}
+		response = self.client.post("/contact/", data=payload, secure=True)
+		self.assertEqual(response.status_code, 200)
+		self.assertIn("Thank you! Your message has been received.", response.content.decode("utf-8"))
+		self.assertEqual(ContactForm.objects.filter(email="spambot2@example.com").count(), 0)
+
+	def test_contact_form_legitimate_submission_saves_to_db(self):
+		payload = {
+			"query_type": "Feedback / Suggestions",
+			"name": "John Doe",
+			"email": "johndoe@example.com",
+			"organisation": "Real Co",
+			"subject": "Great magazine",
+			"message": "I love the articles.",
+			"company_fax": "",
+		}
+		response = self.client.post("/contact/", data=payload, secure=True)
+		self.assertEqual(response.status_code, 200)
+		self.assertIn("Thank you! Your message has been received.", response.content.decode("utf-8"))
+		self.assertEqual(ContactForm.objects.filter(email="johndoe@example.com").count(), 1)
+
+	def test_subscribe_form_honeypot_discards_bot_and_shows_success(self):
+		payload = {
+			"first_name": "Spam",
+			"last_name": "Bot",
+			"email": "spambot_sub@example.com",
+			"mobile": "1234567890",
+			"address": "123 Fake St",
+			"city": "Mumbai",
+			"state": "Maharashtra",
+			"pincode": "400001",
+			"subscription_type": "print_1y",
+			"company_fax": "BotFaxNumber",
+		}
+		response = self.client.post("/subscribe/", data=payload, secure=True)
+		self.assertEqual(response.status_code, 200)
+		self.assertIn("Thank you! Your registration has been submitted.", response.content.decode("utf-8"))
+		self.assertEqual(SubscribeForm.objects.filter(email="spambot_sub@example.com").count(), 0)
+
