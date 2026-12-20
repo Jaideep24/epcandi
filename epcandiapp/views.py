@@ -151,7 +151,7 @@ def _render_page_model(request, model_class):
     return render(request, "epcandiapp/site_page.html", context)
 
 
-def _render_detail_page(request, *, page_title, toolbar_title, detail_title, detail_body, back_url, back_label, detail_date=None):
+def _render_detail_page(request, *, page_title, toolbar_title, detail_title, detail_body, back_url, back_label):
     context = {
         "detail_title": detail_title,
         "detail_body": detail_body,
@@ -160,7 +160,6 @@ def _render_detail_page(request, *, page_title, toolbar_title, detail_title, det
         "toolbar_title": toolbar_title,
         "page_title": page_title,
         "detail_is_html": False,
-        "detail_date": detail_date,
     }
     context.update(_base_context())
     return render(request, "epcandiapp/detail_page.html", context)
@@ -185,11 +184,11 @@ def news_page(request):
     query_text = request.GET.get("q", "").strip()
     page_size = _safe_page_size(request.GET.get("page_size"))
 
-    top_news_queryset = News.objects.filter(top_news=True).order_by("-published_on", "-id")
+    top_news_queryset = News.objects.filter(top_news=True).order_by("-id")
     if query_text:
         top_news_queryset = top_news_queryset.filter(heading__icontains=query_text)
 
-    regular_queryset = News.objects.filter(top_news=False).order_by("-published_on", "-id")
+    regular_queryset = News.objects.filter(top_news=False).order_by("-id")
     context = _paginated_listing_context(request, regular_queryset, title_field="heading")
     context["News"] = context["page_obj"].object_list
     context["top_news_items"] = top_news_queryset
@@ -207,7 +206,6 @@ def news_detail_page(request, news_id):
         toolbar_title="NEWS",
         detail_title=item.heading,
         detail_body=item.news,
-        detail_date=item.published_on,
         back_url="news",
         back_label="Back to News",
     )

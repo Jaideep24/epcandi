@@ -12,7 +12,6 @@
 	{% for i in top_news_items %}
 	<div class="top-news-item">
 		<div class="list-article-header">{{ i.heading }}</div>
-		<div class="list-article-date">{{ i.published_on|date:"d/m/Y" }}</div>
 		<div class="list-article-presci">
 	{{ i.news|render_richtext|striptags|truncatechars:500 }}
 			<a href="{% url 'news-detail' i.id %}" class="list-read-more">Read More</a>
@@ -26,7 +25,6 @@
 
 {% for i in News %}
 <div class="list-article-header">{{ i.heading }}</div>
-<div class="list-article-date">{{ i.published_on|date:"d/m/Y" }}</div>
 <div class="list-article-presci">
 	{{ i.news|render_richtext|striptags|truncatechars:500 }}
     <a href="{% url 'news-detail' i.id %}" class="list-read-more">Read More</a>

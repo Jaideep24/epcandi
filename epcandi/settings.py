@@ -11,6 +11,7 @@ https://docs.djangoproject.com/en/2.2/ref/settings/
 """
 
 import os
+import sys
 import dj_database_url
 from dotenv import load_dotenv
 
@@ -30,9 +31,11 @@ load_dotenv(dotenv_path=env_path)
 SECRET_KEY = os.environ['SECRET_KEY']
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DEBUG', 'False') == 'True'
+DEBUG = os.environ.get('DEBUG', 'False').strip().lower() in ('1', 'true', 'yes', 'on')
+IS_RUNSERVER = 'runserver' in sys.argv
+USE_HTTPS = os.environ.get('USE_HTTPS', 'True').strip().lower() in ('1', 'true', 'yes', 'on')
 
-if not DEBUG:
+if not DEBUG and not IS_RUNSERVER and USE_HTTPS:
     # Security Headers for Production
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
@@ -43,6 +46,11 @@ if not DEBUG:
     SECURE_HSTS_SECONDS = 31536000  # 1 year
     SECURE_HSTS_INCLUDE_SUBDOMAINS = True
     SECURE_HSTS_PRELOAD = True
+else:
+    SECURE_SSL_REDIRECT = False
+    SESSION_COOKIE_SECURE = False
+    CSRF_COOKIE_SECURE = False
+    SECURE_HSTS_SECONDS = 0
 
 ALLOWED_HOSTS = [
     'epcandi.pythonanywhere.com',
@@ -50,6 +58,7 @@ ALLOWED_HOSTS = [
     'localhost',
     '127.0.0.1',
     '::1',
+    '0.0.0.0',
     'epcandi.net',
     'www.epcandi.net',
     'epcandi.com',
@@ -62,6 +71,14 @@ CSRF_TRUSTED_ORIGINS = [
     'https://epcandi.com',
     'https://www.epcandi.com',
 ]
+if DEBUG or IS_RUNSERVER or not USE_HTTPS:
+    CSRF_TRUSTED_ORIGINS += [
+        'http://127.0.0.1:8000',
+        'http://localhost:8000',
+        'http://[::1]:8000',
+        'http://127.0.0.1',
+        'http://localhost',
+    ]
 
 # Application definition
 
@@ -157,13 +174,19 @@ CLOUDINARY_STORAGE = {
     'API_SECRET': os.environ.get('CLOUDINARY_API_SECRET', ''),
 }
 
-cloudinary.config(
-    cloud_name=CLOUDINARY_STORAGE['CLOUD_NAME'],
-    api_key=CLOUDINARY_STORAGE['API_KEY'],
-    api_secret=CLOUDINARY_STORAGE['API_SECRET'],
-    api_proxy='http://proxy.server:3128',
-    secure=True
-)
+_cloudinary_kwargs = {
+    'cloud_name': CLOUDINARY_STORAGE['CLOUD_NAME'],
+    'api_key': CLOUDINARY_STORAGE['API_KEY'],
+    'api_secret': CLOUDINARY_STORAGE['API_SECRET'],
+    'secure': True,
+}
+_cloudinary_proxy = os.environ.get('CLOUDINARY_API_PROXY', '').strip()
+if not _cloudinary_proxy and not DEBUG and not IS_RUNSERVER:
+    _cloudinary_proxy = 'http://proxy.server:3128'
+if _cloudinary_proxy:
+    _cloudinary_kwargs['api_proxy'] = _cloudinary_proxy
+
+cloudinary.config(**_cloudinary_kwargs)
 
 STORAGES = {
     "default": {

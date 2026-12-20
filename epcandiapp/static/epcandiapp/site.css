@@ -698,13 +698,6 @@ a:hover
     box-sizing:border-box;
     border-bottom:1px solid var(--line);
 }
-.list-article-date
-{
-    text-align:right;
-    font-size:8px;
-    font-weight:bold;
-    font-style:italic;
-}
 .list-article-image
 {
     width:150px;
@@ -1082,10 +1075,6 @@ a:hover
     padding:0px 0px 8px 0px;
     width:auto;
     text-align:center;
-}
-.top-news-item .list-article-date
-{
-    margin-top:4px;
 }
 .top-news-item:last-child
 {

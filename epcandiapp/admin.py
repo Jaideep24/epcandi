@@ -12,13 +12,12 @@ admin.site.enable_nav_sidebar = True
 
 @admin.register(News)
 class NewsAdmin(admin.ModelAdmin):
-	list_display = ("heading", "published_on", "top_news")
+	list_display = ("heading", "top_news")
 	list_filter = ("top_news",)
 	search_fields = ("heading", "news")
-	ordering = ("-published_on", "-top_news", "-id")
-	date_hierarchy = "published_on"
+	ordering = ("-top_news", "-id")
 	list_per_page = 25
-	fields = ("heading", "published_on", "top_news", "news")
+	fields = ("heading", "top_news", "news")
 
 
 class FocusAdminForm(forms.ModelForm):

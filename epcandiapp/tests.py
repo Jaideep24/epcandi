@@ -2,9 +2,10 @@ import json
 
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
+from django.core.exceptions import FieldDoesNotExist
 from django.test import TestCase
 
-from epcandiapp.models import AnalyticsEvent, ContactForm, SubscribeForm
+from epcandiapp.models import AnalyticsEvent, ContactForm, News, SubscribeForm
 
 
 class AdminLoginRateLimitTests(TestCase):
@@ -176,4 +177,46 @@ class FormHoneypotTests(TestCase):
 		self.assertEqual(response.status_code, 200)
 		self.assertIn("Thank you! Your registration has been submitted.", response.content.decode("utf-8"))
 		self.assertEqual(SubscribeForm.objects.filter(email="spambot_sub@example.com").count(), 0)
+
+
+class NewsWithoutDatesTests(TestCase):
+	def setUp(self):
+		self.top_news = News.objects.create(
+			heading="Top Infrastructure Update",
+			top_news=True,
+			news="Top story body content.",
+		)
+		self.older_news = News.objects.create(
+			heading="Older Sector News",
+			top_news=False,
+			news="Older story body content.",
+		)
+		self.newer_news = News.objects.create(
+			heading="Newer Sector News",
+			top_news=False,
+			news="Newer story body content.",
+		)
+
+	def test_news_model_has_no_published_on_field(self):
+		with self.assertRaises(FieldDoesNotExist):
+			News._meta.get_field("published_on")
+
+	def test_news_listing_excludes_dates_and_orders_latest_first(self):
+		response = self.client.get("/news/", secure=True)
+		self.assertEqual(response.status_code, 200)
+		html = response.content.decode("utf-8")
+		self.assertNotIn("list-article-date", html)
+		self.assertIn(self.top_news.heading, html)
+		self.assertIn(self.newer_news.heading, html)
+		self.assertIn(self.older_news.heading, html)
+		self.assertLess(html.index(self.newer_news.heading), html.index(self.older_news.heading))
+
+	def test_news_detail_excludes_dates(self):
+		response = self.client.get(f"/news/{self.newer_news.id}/", secure=True)
+		self.assertEqual(response.status_code, 200)
+		html = response.content.decode("utf-8")
+		self.assertNotIn("list-article-date", html)
+		self.assertIn(self.newer_news.heading, html)
+		self.assertIn("Newer story body content.", html)
+
 
